@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Petualangan Alat Kebersihan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f0fdf4; /* Light Green Background */
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Custom Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+
+        @keyframes pop {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop { animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* Flip Card Styles */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #4ade80; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #22c55e; }
+
+        .btn-press:active { transform: scale(0.95); transition: transform 0.1s; }
+        
+        /* Input Styles */
+        .input-field {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s;
+        }
+        .input-field:focus {
+            border-color: #4ade80;
+            box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.2);
+        }
+        
+        /* Highlight saat kartu materi diklik/dibaca */
+        .speaking-active {
+            border-color: #facc15 !important; /* Yellow border */
+            transform: scale(1.02);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="text-gray-800 min-h-screen flex flex-col items-center p-4">
+
+    <!-- Background Decoration -->
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+        <div class="absolute top-5 left-5 text-green-200 text-6xl md:text-9xl opacity-20"><i class="fas fa-broom"></i></div>
+        <div class="absolute bottom-5 right-5 text-blue-200 text-6xl md:text-9xl opacity-20"><i class="fas fa-bucket"></i></div>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[300px] md:w-[500px] h-[300px] md:h-[500px] bg-green-300 rounded-full blur-3xl opacity-20"></div>
+    </div>
+
+    <!-- Main Container -->
+    <div id="app-container" class="w-full max-w-6xl mx-auto flex flex-col flex-grow relative">
+        <!-- Content will be injected here by JavaScript -->
+    </div>
+
+    <script>
+        // --- KONFIGURASI SPREADSHEET ---
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz-PjSXRp3Oe59Xu9KaejHFXxD_3LSrI7RuGY1aHYgB5jUf5RC1mpveVDfuzFcmASqJ4Q/exec"; 
+
+        // --- SISTEM TEXT TO SPEECH ---
+        let speechSynth = window.speechSynthesis;
+        let voices = [];
+
+        // Memuat suara yang tersedia di browser
+        function loadVoices() {
+            voices = speechSynth.getVoices();
+        }
+
+        loadVoices();
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+            speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function speak(text, force = true) {
+            if (!speechSynth) return;
+            
+            // Batalkan suara sebelumnya jika ada
+            if (force) speechSynth.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'id-ID'; // Bahasa Indonesia
+            utterance.rate = 0.9; // Kecepatan sedikit lambat agar jelas
+            utterance.pitch = 1.1; // Nada sedikit tinggi (mencoba meniru suara perempuan/anak)
+
+            // Mencoba mencari suara perempuan bahasa Indonesia (tergantung browser/OS)
+            // Prioritas: Google Bahasa Indonesia -> Suara ID lokal
+            const indonesianVoice = voices.find(voice => voice.lang === 'id-ID' && (voice.name.includes('Google') || voice.name.includes('Female')));
+            if (indonesianVoice) {
+                utterance.voice = indonesianVoice;
+            }
+
+            speechSynth.speak(utterance);
+        }
+
+        // --- DATA ALAT KEBERSIHAN ---
+        const cleaningTools = [
+            // --- Lantai ---
+            { 
+                id: 'sapu_lidi', 
+                name: 'Sapu Lidi', 
+                desc: 'Sapu dari tulang daun kelapa, cocok untuk halaman.', 
+                icon: '<img src="https://images2.imgbox.com/00/55/RXRMQUUN_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sapu Lidi">', 
+                color: 'bg-yellow-100 text-yellow-800' 
+            },
+            { 
+                id: 'sapu_ijuk', 
+                name: 'Sapu Ijuk', 
+                desc: 'Sapu berbulu hitam untuk menyapu lantai dalam rumah.', 
+                icon: '<img src="https://images2.imgbox.com/75/b4/J8L7Thrt_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sapu Ijuk">', 
+                color: 'bg-gray-200 text-gray-800' 
+            },
+            { 
+                id: 'sapu_plastik', 
+                name: 'Sapu Plastik', 
+                desc: 'Sapu serat sintetis warna-warni, awet dan mudah dicuci.', 
+                icon: '<img src="https://images2.imgbox.com/94/78/4Q2ikB5B_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sapu Plastik">', 
+                color: 'bg-pink-100 text-pink-600' 
+            }, 
+            { 
+                id: 'pengki', 
+                name: 'Pengki (Serokan)', 
+                desc: 'Alat menampung sampah sementara.', 
+                icon: '<img src="https://images2.imgbox.com/b0/42/6vPUa76p_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Pengki">', 
+                color: 'bg-blue-100 text-blue-600' 
+            },
+            { 
+                id: 'pel', 
+                name: 'Pel Lantai', 
+                desc: 'Kain pel bergagang untuk membersihkan lantai basah.', 
+                icon: '<img src="https://images2.imgbox.com/1b/8a/5Ter3yWs_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Pel Lantai">', 
+                color: 'bg-cyan-100 text-cyan-600' 
+            }, 
+            { 
+                id: 'ember', 
+                name: 'Ember', 
+                desc: 'Wadah menampung air.', 
+                icon: '<img src="https://images2.imgbox.com/ad/62/gyJJoQqA_o.jpg" class="w-full h-full object-contain mix-blend-multiply" alt="Ember">', 
+                color: 'bg-blue-200 text-blue-700' 
+            },
+            { 
+                id: 'keset', 
+                name: 'Keset', 
+                desc: 'Pembersih alas kaki sebelum masuk ruangan.', 
+                icon: '<img src="https://images2.imgbox.com/4a/63/Nuin6SyE_o.jpg" class="w-full h-full object-contain mix-blend-multiply" alt="Keset">', 
+                color: 'bg-amber-100 text-amber-700' 
+            },
+            { 
+                id: 'mesin_pel', 
+                name: 'Mesin Pel', 
+                desc: 'Robot/Mesin otomatis pembersih lantai.', 
+                icon: '<img src="https://images2.imgbox.com/b3/92/Mr3UyJPu_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Mesin Pel">', 
+                color: 'bg-gray-100 text-gray-700' 
+            },
+
+            // --- Permukaan & Perabot ---
+            { 
+                id: 'lap', 
+                name: 'Lap Kain', 
+                desc: 'Kain lembut atau microfiber untuk debu.', 
+                icon: '<img src="https://images2.imgbox.com/e4/50/qSvPeF7y_o.jpg" class="w-full h-full object-contain mix-blend-multiply" alt="Lap Kain">', 
+                color: 'bg-indigo-100 text-indigo-600' 
+            },
+            { 
+                id: 'kemoceng', 
+                name: 'Kemoceng', 
+                desc: 'Membersihkan debu di tempat tinggi.', 
+                icon: '<img src="https://images2.imgbox.com/86/49/MZtu8bB5_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Kemoceng">', 
+                color: 'bg-orange-100 text-orange-600' 
+            },
+            { 
+                id: 'spons', 
+                name: 'Spons', 
+                desc: 'Busa untuk mencuci piring atau noda.', 
+                icon: '<img src="https://images2.imgbox.com/64/c0/HCDzT6M1_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Spons">', 
+                color: 'bg-yellow-100 text-yellow-600' 
+            },
+            { 
+                id: 'sikat_serbaguna', 
+                name: 'Sikat Serbaguna', 
+                desc: 'Sikat tangan untuk noda membandel.', 
+                icon: '<img src="https://images2.imgbox.com/66/79/pMBpTjjZ_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sikat Serbaguna">', 
+                color: 'bg-purple-100 text-purple-600' 
+            },
+            { 
+                id: 'kanebo', 
+                name: 'Kanebo', 
+                desc: 'Lap karet sintetis penyerap air tinggi.', 
+                icon: '<img src="https://images2.imgbox.com/b6/5f/TlGX0AjG_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Kanebo">', 
+                color: 'bg-yellow-200 text-yellow-700' 
+            },
+
+            // --- Kamar Mandi ---
+            { 
+                id: 'sikat_wc', 
+                name: 'Sikat WC', 
+                desc: 'Sikat lengkung khusus kloset.', 
+                icon: '<img src="https://images2.imgbox.com/3e/ca/ZxTB6zBK_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sikat WC">', 
+                color: 'bg-teal-100 text-teal-600' 
+            },
+            { 
+                id: 'sikat_lantai', 
+                name: 'Sikat Lantai', 
+                desc: 'Sikat gagang panjang untuk lantai kamar mandi.', 
+                icon: '<img src="https://images2.imgbox.com/99/d4/fdYmryuh_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sikat Lantai">', 
+                color: 'bg-green-100 text-green-700' 
+            },
+            { 
+                id: 'gayung', 
+                name: 'Gayung', 
+                desc: 'Ciduk air untuk mandi.', 
+                icon: '<img src="https://images2.imgbox.com/0d/dc/EpBAge0G_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Gayung">', 
+                color: 'bg-red-100 text-red-600' 
+            },
+
+            // --- Sampah ---
+            { 
+                id: 'tempat_sampah', 
+                name: 'Tempat Sampah', 
+                desc: 'Wadah sampah dalam ruangan.', 
+                icon: '<img src="https://images2.imgbox.com/29/fc/26TEf5jJ_o.jpg" class="w-full h-full object-contain mix-blend-multiply" alt="Tempat Sampah">', 
+                color: 'bg-gray-300 text-gray-800' 
+            },
+            { 
+                id: 'kantong_sampah', 
+                name: 'Kantong Sampah', 
+                desc: 'Plastik pelapis tempat sampah.', 
+                icon: '<img src="https://images2.imgbox.com/bf/74/8SJDaM3X_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Kantong Sampah">', 
+                color: 'bg-gray-200 text-gray-800' 
+            },
+
+            // --- Tambahan ---
+            { 
+                id: 'vacuum', 
+                name: 'Vacuum Cleaner', 
+                desc: 'Penyedot debu elektronik.', 
+                icon: '<img src="https://images2.imgbox.com/fa/1e/VvtKMrcQ_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Vacuum Cleaner">', 
+                color: 'bg-red-200 text-red-700' 
+            },
+            { 
+                id: 'semprotan', 
+                name: 'Semprotan', 
+                desc: 'Botol spray cairan pembersih.', 
+                icon: '<img src="https://images2.imgbox.com/fc/f9/UG48jgqw_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Semprotan">', 
+                color: 'bg-sky-100 text-sky-600' 
+            },
+            { 
+                id: 'sarung_tangan', 
+                name: 'Sarung Tangan', 
+                desc: 'Pelindung tangan dari kuman/kimia.', 
+                icon: '<img src="https://images2.imgbox.com/66/08/xUXkIRhQ_o.png" class="w-full h-full object-contain mix-blend-multiply" alt="Sarung Tangan">', 
+                color: 'bg-orange-200 text-orange-700' 
+            }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let currentState = {
+            view: 'login', 
+            userData: null,
+            currentMode: null, 
+            currentLevel: 1,
+            completedLevels: [], 
+            gameData: {} 
+        };
+
+        const app = document.getElementById('app-container');
+
+        // --- AUDIO EFFCTS (Simulasi visual) ---
+        function playSound(type) {
+            // Sound effect logic here if needed
+        }
+
+        // --- NAVIGATION FUNCTIONS ---
+        function navigateTo(view, mode = null) {
+            currentState.view = view;
+            if (mode) currentState.currentMode = mode;
+            
+            if (view === 'login') {
+                app.classList.add('items-center', 'justify-center');
+                app.classList.remove('justify-start');
+                // TTS untuk Login
+                speak("Selamat datang, silahkan isi dengan lengkap data loginnya");
+            } else {
+                app.classList.remove('items-center', 'justify-center');
+                app.classList.add('justify-start');
+            }
+
+            if (view === 'home' && currentState.userData) {
+                // TTS untuk Dashboard Utama
+                speak(`Selamat datang ${currentState.userData.name}, Siap belajar alat kebersihan?`);
+            }
+
+            if (view === 'game_modes') {
+                speak("Silahkan pilih permainan yang kamu suka");
+            }
+
+            render();
+            window.scrollTo(0,0);
+        }
+
+        function unlockLevel(mode, level) {
+            const key = `${mode}_${level}`;
+            if (!currentState.completedLevels.includes(key)) {
+                currentState.completedLevels.push(key);
+            }
+        }
+
+        function isLevelLocked(mode, level) {
+            if (level === 1) return false;
+            const prevLevelKey = `${mode}_${level - 1}`;
+            return !currentState.completedLevels.includes(prevLevelKey);
+        }
+
+        // --- LOGOUT LOGIC ---
+        function handleLogout() {
+            showLogoutPopup();
+        }
+
+        // --- POPUPS (MODAL) ---
+        function showFeedback(isCorrect, onNext) {
+            // TTS untuk Feedback
+            if (isCorrect) {
+                const phrases = ["Selamat! Jawabanmu benar.", "Hebat sekali!", "Luar biasa!", "Kamu pintar!"];
+                speak(phrases[Math.floor(Math.random() * phrases.length)]);
+            } else {
+                const phrases = ["Ups, kurang tepat. Coba lagi ya.", "Jangan menyerah, ayo coba lagi.", "Masih salah, tetap semangat!"];
+                speak(phrases[Math.floor(Math.random() * phrases.length)]);
+            }
+
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 animate-pop px-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl p-6 md:p-8 w-full max-w-sm text-center shadow-2xl border-b-8 ${isCorrect ? 'border-green-200' : 'border-red-200'}">
+                    <div class="text-6xl mb-4 animate-bounce">${isCorrect ? '🎉' : '❌'}</div>
+                    <h3 class="text-3xl font-bold ${isCorrect ? 'text-green-600' : 'text-red-600'} mb-2">
+                        ${isCorrect ? 'Hebat!' : 'Kurang Tepat'}
+                    </h3>
+                    <p class="text-gray-600 mb-6 text-lg">
+                        ${isCorrect ? 'Jawabanmu benar, yuk lanjut!' : 'Jangan menyerah, coba lagi ya!'}
+                    </p>
+                    <button id="modal-btn" class="w-full py-4 rounded-xl font-bold text-white text-xl shadow-lg btn-press transition-all ${isCorrect ? 'bg-green-500 hover:bg-green-600' : 'bg-red-500 hover:bg-red-600'}">
+                        ${isCorrect ? 'Lanjut <i class="fas fa-arrow-right ml-2"></i>' : '<i class="fas fa-redo mr-2"></i> Coba Lagi'}
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('modal-btn').onclick = () => {
+                modal.remove();
+                if (onNext) onNext();
+            };
+        }
+
+        // --- POPUP FOLLOW TIKTOK ---
+        function showFollowPopup(onProceed) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 animate-pop px-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl p-6 md:p-8 w-full max-w-sm text-center shadow-2xl border-b-8 border-gray-800">
+                    <div class="text-6xl mb-4 animate-bounce">📱</div>
+                    <h3 class="text-2xl font-bold text-gray-800 mb-2">
+                        Halo Sobat Pintar!
+                    </h3>
+                    <p class="text-gray-600 mb-6 text-base">
+                        Sebelum lanjut belajar, yuk follow TikTok Pak Guru dulu biar makin pinter!
+                    </p>
+                    
+                    <a href="https://www.tiktok.com/@winduka" target="_blank" class="block w-full py-4 mb-4 rounded-xl font-bold text-white text-lg shadow-lg btn-press bg-black hover:bg-gray-800 transition-all flex items-center justify-center gap-2">
+                        <i class="fab fa-tiktok"></i> Pak Guru (@winduka)
+                    </a>
+
+                    <button id="modal-follow-btn" class="w-full py-4 rounded-xl font-bold text-white text-lg shadow-lg btn-press bg-green-500 hover:bg-green-600 transition-all">
+                        Saya Sudah Follow <i class="fas fa-check ml-2"></i>
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('modal-follow-btn').onclick = () => {
+                modal.remove();
+                if (onProceed) onProceed();
+            };
+        }
+
+        // --- POPUP LOGOUT ---
+        function showLogoutPopup() {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-50 animate-pop px-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-3xl p-6 md:p-8 w-full max-w-sm text-center shadow-2xl border-b-8 border-red-200">
+                    <div class="text-6xl mb-4 animate-bounce">🚪</div>
+                    <h3 class="text-2xl font-bold text-gray-800 mb-2">
+                        Yakin Mau Keluar?
+                    </h3>
+                    <p class="text-gray-600 mb-6 text-base">
+                        Kamu harus login lagi nanti untuk bermain.
+                    </p>
+                    
+                    <div class="flex gap-4">
+                        <button id="modal-logout-no" class="flex-1 py-3 rounded-xl font-bold text-gray-600 text-lg shadow border-2 border-gray-200 btn-press hover:bg-gray-100 transition-all">
+                            Tidak
+                        </button>
+                        <button id="modal-logout-yes" class="flex-1 py-3 rounded-xl font-bold text-white text-lg shadow btn-press bg-red-500 hover:bg-red-600 transition-all">
+                            Ya, Keluar
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            document.getElementById('modal-logout-no').onclick = () => {
+                modal.remove();
+            };
+
+            document.getElementById('modal-logout-yes').onclick = () => {
+                modal.remove();
+                localStorage.removeItem('kebersihan_user');
+                currentState.userData = null;
+                navigateTo('login');
+            };
+        }
+
+        // --- HEADER COMPONENT ---
+        function renderHeader() {
+            if (!currentState.userData) return '';
+            const { name } = currentState.userData;
+            const initial = name ? name.charAt(0).toUpperCase() : 'U';
+            
+            return `
+            <div class="w-full bg-white rounded-2xl shadow-sm border border-green-100 p-3 mb-6 flex justify-between items-center animate-pop sticky top-0 z-40 bg-opacity-95 backdrop-blur-sm">
+                <!-- Kiri: Logo & Nama -->
+                <div class="flex items-center gap-3">
+                    <img src="https://images2.imgbox.com/ac/3e/tVbvdsVO_o.png" class="w-10 h-10 object-contain drop-shadow-sm" alt="Logo">
+                    <div class="flex flex-col">
+                        <span class="font-bold text-green-600 text-lg leading-none">Jago</span>
+                        <span class="font-bold text-green-500 text-sm leading-none">Kebersihan</span>
+                    </div>
+                </div>
+
+                <!-- Kanan: User & Logout -->
+                <div class="flex items-center gap-2 md:gap-3">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-bold text-gray-700 leading-tight">${name.split(' ')[0]}</p>
+                        <p class="text-[10px] text-gray-400 uppercase tracking-wider">Siswa</p>
+                    </div>
+                    
+                    <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-600 font-bold border-2 border-green-200 shadow-sm">
+                        ${initial}
+                    </div>
+                    
+                    <button onclick="handleLogout()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-colors border border-red-100" title="Keluar">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+            `;
+        }
+
+        // --- LOGIN & BACKEND LOGIC ---
+        
+        async function handleLogin() {
+            const name = document.getElementById('input-name').value.trim();
+            const school = document.getElementById('input-school').value.trim();
+            const district = document.getElementById('input-district').value.trim();
+            const kelas = document.getElementById('input-class').value;
+            const btn = document.getElementById('btn-login');
+            const errorMsg = document.getElementById('login-error');
+
+            errorMsg.classList.add('hidden');
+
+            if (!name || !school || !district || !kelas) {
+                errorMsg.classList.remove('hidden');
+                speak("Mohon lengkapi semua data diri ya!");
+                return;
+            }
+
+            currentState.userData = { name, school, district, kelas };
+            localStorage.setItem('kebersihan_user', JSON.stringify(currentState.userData)); 
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Memproses...';
+            btn.disabled = true;
+
+            if (GOOGLE_SCRIPT_URL) {
+                try {
+                    await fetch(GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ name, school, district, kelas }),
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                } catch (error) {
+                    console.error("Gagal mengirim data:", error);
+                }
+            } else {
+                console.log("App Script URL belum diset, data hanya disimpan lokal.");
+            }
+
+            setTimeout(() => {
+                btn.innerHTML = 'Mulai Bermain <i class="fas fa-arrow-right ml-2"></i>';
+                btn.disabled = false;
+                showFollowPopup(() => {
+                    navigateTo('home');
+                });
+            }, 1000);
+        }
+
+        // --- RENDER FUNCTIONS ---
+        
+        // 0. LOGIN VIEW
+        function renderLogin() {
+            return `
+                <div class="text-center animate-pop w-full max-w-md px-4 mx-auto">
+                    <div class="bg-white rounded-3xl shadow-xl p-6 md:p-8 border-b-8 border-green-200">
+                        <div class="w-40 md:w-48 mx-auto mb-6 animate-float">
+                            <img src="https://images2.imgbox.com/ac/3e/tVbvdsVO_o.png" class="w-full h-auto object-contain drop-shadow-2xl" alt="Jago Kebersihan">
+                        </div>
+
+                        <h2 class="text-2xl font-bold text-green-600 mb-6">Selamat Datang!</h2>
+                        
+                        <div class="space-y-4 text-left">
+                            <div>
+                                <label class="block text-sm font-bold text-gray-500 mb-1 ml-1">Nama Lengkap</label>
+                                <input type="text" id="input-name" class="input-field" placeholder="Contoh: Fudak Winduko">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-bold text-gray-500 mb-1 ml-1">Asal Sekolah</label>
+                                <input type="text" id="input-school" class="input-field" placeholder="Contoh: SDN Ngadirejo 03">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-500 mb-1 ml-1">Kecamatan</label>
+                                    <input type="text" id="input-district" class="input-field" placeholder="Contoh: Wonoasri">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-500 mb-1 ml-1">Kelas</label>
+                                    <select id="input-class" class="input-field bg-white">
+                                        <option value="" disabled selected>Pilih</option>
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                        <option value="3">3</option>
+                                        <option value="4">4</option>
+                                        <option value="5">5</option>
+                                        <option value="6">6</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button id="btn-login" onclick="handleLogin()" class="mt-8 w-full py-4 rounded-xl font-bold text-white text-xl shadow-lg btn-press bg-green-500 hover:bg-green-600 transition-all">
+                            Mulai Bermain <i class="fas fa-arrow-right ml-2"></i>
+                        </button>
+                        
+                        <p id="login-error" class="text-red-500 text-sm mt-3 font-bold hidden animate-pulse bg-red-50 p-2 rounded-lg border border-red-100">
+                            <i class="fas fa-exclamation-circle mr-1"></i> Mohon lengkapi semua data diri ya!
+                        </p>
+                    </div>
+                    <div class="mt-6 text-gray-500 text-sm">
+                        <p class="font-bold">Aplikasi Jago Kebersihan</p>
+                        <p>Created By Fudak Winduko</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 1. HOME VIEW
+        function renderHome() {
+            return `
+                ${renderHeader()}
+                <div class="text-center animate-pop w-full flex-grow flex flex-col items-center justify-center">
+                    <div class="w-40 md:w-56 mx-auto mb-8 animate-float">
+                        <img src="https://images2.imgbox.com/ac/3e/tVbvdsVO_o.png" class="w-full h-auto object-contain drop-shadow-2xl" alt="Jago Kebersihan">
+                    </div>
+
+                    <div class="flex flex-col gap-4 w-full max-w-xs mx-auto px-4">
+                        <button onclick="navigateTo('game_modes')" class="btn-press bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-8 rounded-full text-lg md:text-xl shadow-lg transition-all border-b-4 border-green-700">
+                            <i class="fas fa-play mr-2"></i> Mulai Petualangan
+                        </button>
+                        <button onclick="navigateTo('material')" class="btn-press bg-yellow-400 hover:bg-yellow-500 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transition-all border-b-4 border-yellow-600">
+                            <i class="fas fa-book mr-2"></i> Belajar Dulu
+                        </button>
+                    </div>
+                    
+                    <footer class="mt-12 text-gray-400 text-sm">
+                        <p class="font-bold">Aplikasi Jago Kebersihan</p>
+                        <p>Created By Fudak Winduko</p>
+                    </footer>
+                </div>
+            `;
+        }
+
+        // 2. MATERI VIEW
+        function renderMaterial() {
+            let cardsHtml = cleaningTools.map(tool => `
+                <div onclick="speak('${tool.name}. ${tool.desc}')" class="bg-white rounded-xl shadow-md p-3 md:p-4 flex flex-col items-center text-center transform hover:scale-105 transition-transform duration-300 border-b-4 border-gray-200 h-full cursor-pointer hover:border-green-300 active:scale-95">
+                    <div class="w-full aspect-video mb-3 p-1 rounded-lg flex items-center justify-center text-6xl ${tool.color} overflow-hidden pointer-events-none">
+                        ${tool.icon}
+                    </div>
+                    <h3 class="text-base md:text-lg font-bold text-gray-800 mb-1 leading-tight line-clamp-2 min-h-[1.5rem] pointer-events-none">${tool.name}</h3>
+                    <p class="text-gray-500 text-xs leading-snug line-clamp-3 pointer-events-none">${tool.desc}</p>
+                    <div class="mt-2 text-green-500 text-xs"><i class="fas fa-volume-up"></i> Klik untuk dengar</div>
+                </div>
+            `).join('');
+
+            return `
+                ${renderHeader()}
+                <div class="w-full animate-pop flex flex-col flex-grow">
+                    <div class="flex justify-between items-center mb-6 px-2">
+                        <button onclick="navigateTo('home')" class="bg-white text-gray-600 px-3 py-2 rounded-lg shadow font-bold hover:bg-gray-100 text-sm md:text-base"><i class="fas fa-arrow-left"></i> Menu</button>
+                        <h2 class="text-2xl md:text-3xl font-bold text-green-600">Kamus Alat</h2>
+                        <div class="w-10 md:w-24"></div> 
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6 pb-10 px-2 overflow-y-auto max-h-[75vh]">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 3. GAME MODES SELECT
+        function renderGameModes() {
+            const modes = [
+                { id: 'tebak', title: 'Tebak Gambar', icon: 'fa-image', color: 'bg-blue-500' },
+                { id: 'acak', title: 'Acak Kata', icon: 'fa-font', color: 'bg-purple-500' },
+                { id: 'memori', title: 'Kartu Memori', icon: 'fa-layer-group', color: 'bg-orange-500' }
+            ];
+
+            return `
+                ${renderHeader()}
+                <div class="w-full max-w-4xl animate-pop px-4 flex-grow flex flex-col items-center justify-center mx-auto">
+                    <div class="flex justify-between items-start mb-8 w-full">
+                        <button onclick="navigateTo('home')" class="bg-white text-gray-600 px-3 py-2 rounded-lg shadow font-bold hover:bg-gray-100 text-sm md:text-base mt-4"><i class="fas fa-arrow-left"></i> Menu</button>
+                        
+                        <div class="flex flex-col items-center">
+                            <div class="w-32 md:w-40 mb-2 animate-float">
+                                <img src="https://images2.imgbox.com/ac/3e/tVbvdsVO_o.png" class="w-full h-auto object-contain drop-shadow-lg" alt="Jago Kebersihan">
+                            </div>
+                            <h2 class="text-2xl md:text-3xl font-bold text-green-600">Pilih Game</h2>
+                        </div>
+
+                        <div class="w-10 md:w-24"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
+                        ${modes.map(mode => `
+                            <button onclick="navigateTo('level_select', '${mode.id}')" class="group bg-white rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center h-auto min-h-[12rem] w-full transition-transform hover:scale-105 border-b-8 border-gray-200">
+                                <div class="w-full aspect-video ${mode.color} rounded-lg flex items-center justify-center text-white text-4xl mb-4 shadow-md">
+                                    <i class="fas ${mode.icon}"></i>
+                                </div>
+                                <h3 class="text-2xl font-bold text-gray-700">${mode.title}</h3>
+                                <p class="text-gray-500 text-sm mt-2">10 Level Menantang</p>
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 4. LEVEL SELECT
+        function renderLevelSelect() {
+            const mode = currentState.currentMode;
+            let title = '';
+            let colorClass = '';
+
+            if (mode === 'tebak') { title = 'Tebak Gambar'; colorClass = 'text-blue-600'; }
+            if (mode === 'acak') { title = 'Acak Kata'; colorClass = 'text-purple-600'; }
+            if (mode === 'memori') { title = 'Kartu Memori'; colorClass = 'text-orange-600'; }
+
+            let levelsHtml = '';
+            for (let i = 1; i <= 10; i++) {
+                const locked = isLevelLocked(mode, i);
+                const opacity = locked ? 'opacity-50 cursor-not-allowed bg-gray-100' : 'cursor-pointer bg-white hover:bg-green-50 hover:scale-105';
+                const icon = locked ? '<i class="fas fa-lock text-gray-400 text-lg md:text-xl"></i>' : `<span class="font-bold text-xl md:text-2xl ${colorClass}">${i}</span>`;
+                const clickAction = locked ? '' : `onclick="startLevel(${i})"`;
+
+                const completed = currentState.completedLevels.includes(`${mode}_${i}`);
+                const star = completed ? '<i class="fas fa-star text-yellow-400 absolute -top-2 -right-2 text-lg md:text-xl drop-shadow"></i>' : '';
+
+                levelsHtml += `
+                    <div ${clickAction} class="relative w-full aspect-square rounded-2xl shadow border-b-4 border-gray-200 flex items-center justify-center transition-all ${opacity}">
+                        ${star}
+                        ${icon}
+                    </div>
+                `;
+            }
+
+            return `
+                ${renderHeader()}
+                <!-- UPDATE: Menambahkan flex-col, items-center, dan mx-auto untuk menengahkan konten -->
+                <div class="w-full max-w-3xl animate-pop px-4 flex-grow flex flex-col items-center mx-auto">
+                    <div class="flex justify-between items-center mb-8 w-full">
+                        <button onclick="navigateTo('game_modes')" class="bg-white text-gray-600 px-3 py-2 rounded-lg shadow font-bold hover:bg-gray-100 text-sm md:text-base"><i class="fas fa-arrow-left"></i> Kembali</button>
+                        <h2 class="text-2xl md:text-3xl font-bold ${colorClass}">${title}</h2>
+                        <div class="w-10 md:w-24"></div>
+                    </div>
+                    <!-- UPDATE: Menambahkan w-full pada grid agar lebar penuh mengikuti parent yang sudah di-center -->
+                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 md:gap-6 p-4 md:p-6 bg-white/50 rounded-3xl w-full">
+                        ${levelsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function startLevel(level) {
+            currentState.currentLevel = level;
+            
+            if (currentState.currentMode === 'tebak') initGameTebak(level);
+            else if (currentState.currentMode === 'acak') initGameAcak(level);
+            else if (currentState.currentMode === 'memori') initGameMemori(level);
+            
+            currentState.view = 'playing';
+            render();
+        }
+
+        // --- GAME LOGIC: TEBAK GAMBAR ---
+        function initGameTebak(level) {
+            let questions = [...cleaningTools].sort(() => 0.5 - Math.random()).slice(0, 5);
+            currentState.gameData = {
+                questions: questions,
+                currentQ: 0,
+                score: 0
+            };
+            // TTS untuk soal pertama
+            setTimeout(() => speak("Alat apakah ini?"), 500);
+        }
+
+        function renderGameTebak() {
+            const data = currentState.gameData;
+            if (data.currentQ >= data.questions.length) return renderWinScreen();
+
+            const currentTool = data.questions[data.currentQ];
+            let options = [currentTool];
+            while (options.length < 4) {
+                let random = cleaningTools[Math.floor(Math.random() * cleaningTools.length)];
+                if (!options.includes(random) && random.name !== currentTool.name) {
+                    options.push(random);
+                }
+            }
+            options.sort(() => 0.5 - Math.random());
+
+            return `
+                ${renderHeader()}
+                <!-- UPDATE: Mengganti mx-4 menjadi mx-auto agar posisi pas di tengah -->
+                <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 md:p-8 text-center animate-pop border-b-8 border-green-200 relative mx-auto mb-8">
+                    <button onclick="navigateTo('level_select')" class="absolute top-3 left-3 bg-gray-100 text-gray-600 px-3 py-1 rounded-lg font-bold hover:bg-gray-200 text-xs md:text-sm z-10">
+                        <i class="fas fa-arrow-left mr-1"></i> Kembali
+                    </button>
+
+                    <div class="flex justify-between mb-2 md:mb-4 text-gray-400 font-bold mt-8 md:mt-4 text-sm md:text-base">
+                        <span>Level ${currentState.currentLevel}</span>
+                        <span>Soal ${data.currentQ + 1}/${data.questions.length}</span>
+                    </div>
+
+                    <div class="mb-6">
+                        <div class="w-full max-w-xs aspect-video mx-auto mb-3 flex items-center justify-center text-8xl animate-float drop-shadow-md ${currentTool.color} rounded-2xl border-2 border-dashed border-gray-200 overflow-hidden p-1">
+                             ${currentTool.icon}
+                        </div>
+                        <p class="text-base md:text-lg text-gray-600">Alat apakah ini?</p>
+                        <p class="text-xs md:text-sm text-gray-400 mt-1 italic">"${currentTool.desc}"</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                        ${options.map(opt => `
+                            <button onclick="checkGameTebak('${opt.id}')" class="btn-press bg-green-50 hover:bg-green-100 text-green-700 font-bold py-3 md:py-4 rounded-xl border-2 border-green-200 transition-colors text-sm md:text-base">
+                                ${opt.name}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function checkGameTebak(selectedId) {
+            const data = currentState.gameData;
+            const correctId = data.questions[data.currentQ].id;
+            if (selectedId === correctId) {
+                playSound('correct');
+                showFeedback(true, () => {
+                    data.currentQ++;
+                    render();
+                    if(data.currentQ < data.questions.length) setTimeout(() => speak("Alat apakah ini?"), 500);
+                });
+            } else {
+                playSound('wrong');
+                showFeedback(false, null); 
+            }
+        }
+
+        // --- GAME LOGIC: ACAK KATA ---
+        function initGameAcak(level) {
+            let questions = [...cleaningTools].sort(() => 0.5 - Math.random()).slice(0, 5);
+            currentState.gameData = {
+                questions: questions,
+                currentQ: 0,
+                currentAnswer: [],
+                scrambledLetters: []
+            };
+            setupScramble();
+            setTimeout(() => speak("Susun kata berikut"), 500);
+        }
+
+        function setupScramble() {
+            const data = currentState.gameData;
+            if (data.currentQ >= data.questions.length) return;
+            const word = data.questions[data.currentQ].name.toUpperCase().replace(/[^A-Z]/g, ''); 
+            data.currentAnswer = [];
+            let letters = word.split('');
+            for (let i = letters.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [letters[i], letters[j]] = [letters[j], letters[i]];
+            }
+            data.scrambledLetters = letters.map((l, i) => ({ id: i, char: l, used: false }));
+        }
+
+        function renderGameAcak() {
+            const data = currentState.gameData;
+            if (data.currentQ >= data.questions.length) return renderWinScreen();
+            const tool = data.questions[data.currentQ];
+            const targetWord = tool.name.toUpperCase().replace(/[^A-Z]/g, '');
+
+            return `
+                ${renderHeader()}
+                <!-- UPDATE: Mengganti mx-4 menjadi mx-auto agar posisi pas di tengah -->
+                <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 md:p-8 text-center animate-pop border-b-8 border-purple-200 relative mx-auto mb-8">
+                    <button onclick="navigateTo('level_select')" class="absolute top-3 left-3 bg-gray-100 text-gray-600 px-3 py-1 rounded-lg font-bold hover:bg-gray-200 text-xs md:text-sm z-10">
+                        <i class="fas fa-arrow-left mr-1"></i> Kembali
+                    </button>
+
+                     <div class="flex justify-between mb-2 md:mb-4 text-gray-400 font-bold mt-8 md:mt-4 text-sm md:text-base">
+                        <span>Level ${currentState.currentLevel}</span>
+                        <span>Soal ${data.currentQ + 1}/${data.questions.length}</span>
+                    </div>
+
+                    <div class="w-full max-w-xs aspect-video mx-auto mb-4 flex items-center justify-center text-8xl ${tool.color} rounded-2xl border-2 border-dashed border-purple-200 overflow-hidden p-1">
+                        ${tool.icon}
+                    </div>
+                    <div class="mb-4 text-gray-500 text-xs md:text-sm">Petunjuk: ${tool.desc}</div>
+                    
+                    <div class="flex flex-wrap justify-center gap-1 md:gap-2 mb-6 min-h-[50px]">
+                        ${Array(targetWord.length).fill(0).map((_, i) => {
+                            const char = data.currentAnswer[i] ? data.currentAnswer[i].char : '';
+                            return `<div class="w-8 h-8 md:w-12 md:h-12 flex items-center justify-center bg-gray-100 border-b-4 border-gray-300 rounded-lg text-lg md:text-xl font-bold text-gray-700">${char}</div>`;
+                        }).join('')}
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-2 md:gap-3">
+                        ${data.scrambledLetters.map((item, idx) => `
+                            <button 
+                                onclick="selectLetter(${idx})" 
+                                class="w-10 h-10 md:w-14 md:h-14 bg-purple-500 text-white rounded-lg text-lg md:text-2xl font-bold shadow-lg btn-press hover:bg-purple-600 disabled:opacity-0 disabled:cursor-default transition-all"
+                                ${item.used ? 'disabled' : ''}>
+                                ${item.char}
+                            </button>
+                        `).join('')}
+                    </div>
+                     <div class="mt-6 flex justify-center gap-4">
+                        <button onclick="resetScramble()" class="text-red-500 font-bold hover:underline text-sm"><i class="fas fa-undo"></i> Reset</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectLetter(idx) {
+            const data = currentState.gameData;
+            const letterObj = data.scrambledLetters[idx];
+            data.currentAnswer.push(letterObj);
+            data.scrambledLetters[idx].used = true;
+            render();
+            const targetWord = data.questions[data.currentQ].name.toUpperCase().replace(/[^A-Z]/g, '');
+            if (data.currentAnswer.length === targetWord.length) {
+                const answerString = data.currentAnswer.map(a => a.char).join('');
+                if (answerString === targetWord) {
+                    setTimeout(() => {
+                        playSound('correct');
+                        showFeedback(true, () => {
+                            data.currentQ++;
+                            setupScramble();
+                            render();
+                            if(data.currentQ < data.questions.length) setTimeout(() => speak("Susun kata berikut"), 500);
+                        });
+                    }, 500);
+                } else {
+                    setTimeout(() => {
+                        playSound('wrong');
+                        showFeedback(false, () => {
+                            resetScramble(); 
+                            render();
+                        });
+                    }, 500);
+                }
+            }
+        }
+
+        function resetScramble() {
+            const data = currentState.gameData;
+            data.currentAnswer = [];
+            data.scrambledLetters.forEach(l => l.used = false);
+            render();
+        }
+
+        // --- GAME LOGIC: KARTU MEMORI ---
+        function initGameMemori(level) {
+            let pairsCount = 3; 
+            if (level >= 4 && level <= 6) pairsCount = 4;
+            if (level >= 7) pairsCount = 6;
+            let selection = [...cleaningTools].sort(() => 0.5 - Math.random()).slice(0, pairsCount);
+            let cards = [...selection, ...selection]; 
+            cards.sort(() => 0.5 - Math.random());
+            currentState.gameData = {
+                cards: cards.map((c, i) => ({ ...c, uniqueId: i, flipped: false, matched: false })),
+                flippedCards: [],
+                matchesFound: 0
+            };
+            setTimeout(() => speak("Temukan pasangan kartu yang sama"), 500);
+        }
+
+        function renderGameMemori() {
+            const data = currentState.gameData;
+            if (data.matchesFound === data.cards.length / 2) return renderWinScreen();
+            let gridClass = 'grid-cols-3 md:grid-cols-4'; 
+            if (data.cards.length <= 6) gridClass = 'grid-cols-3 md:grid-cols-3'; 
+            else if (data.cards.length <= 8) gridClass = 'grid-cols-3 md:grid-cols-4'; 
+
+            return `
+                ${renderHeader()}
+                <!-- UPDATE: Mengganti mx-4 menjadi mx-auto agar posisi pas di tengah -->
+                <div class="w-full max-w-2xl bg-white rounded-3xl shadow-2xl p-4 md:p-6 text-center animate-pop border-b-8 border-orange-200 relative mx-auto mb-8">
+                    <button onclick="navigateTo('level_select')" class="absolute top-3 left-3 bg-gray-100 text-gray-600 px-3 py-1 rounded-lg font-bold hover:bg-gray-200 text-xs md:text-sm z-10">
+                        <i class="fas fa-arrow-left mr-1"></i> Kembali
+                    </button>
+                    <div class="flex justify-between mb-4 text-gray-400 font-bold mt-8 text-sm md:text-base">
+                        <span>Level ${currentState.currentLevel}</span>
+                        <span>Pasang: ${data.matchesFound}/${data.cards.length / 2}</span>
+                    </div>
+                    <div class="grid ${gridClass} gap-2 md:gap-4 justify-center">
+                        ${data.cards.map(card => {
+                            return `
+                            <div class="relative w-full aspect-video cursor-pointer perspective-1000 group" onclick="flipCard(${card.uniqueId})">
+                                <div class="w-full h-full transition-transform duration-500 transform-style-3d ${card.flipped || card.matched ? 'rotate-y-180' : ''}">
+                                    <div class="absolute w-full h-full bg-orange-400 rounded-lg backface-hidden flex items-center justify-center border-b-4 border-orange-600 shadow-md">
+                                        <i class="fas fa-question text-white text-lg md:text-3xl"></i>
+                                    </div>
+                                    <div class="absolute w-full h-full ${card.color} rounded-lg backface-hidden rotate-y-180 flex items-center justify-center border-2 border-orange-200 shadow-md text-3xl md:text-5xl overflow-hidden p-1">
+                                        ${card.icon}
+                                    </div>
+                                </div>
+                            </div>
+                        `}).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function flipCard(uniqueId) {
+            const data = currentState.gameData;
+            const cardIndex = data.cards.findIndex(c => c.uniqueId === uniqueId);
+            const card = data.cards[cardIndex];
+            if (card.flipped || card.matched || data.flippedCards.length >= 2) return;
+            card.flipped = true;
+            data.flippedCards.push({ index: cardIndex, id: card.id });
+            render();
+            if (data.flippedCards.length === 2) {
+                const [first, second] = data.flippedCards;
+                if (first.id === second.id) {
+                    data.cards[first.index].matched = true;
+                    data.cards[second.index].matched = true;
+                    data.flippedCards = [];
+                    data.matchesFound++;
+                    speak("Bagus! Pasangan ditemukan.");
+                    setTimeout(() => render(), 300); 
+                } else {
+                    setTimeout(() => {
+                        data.cards[first.index].flipped = false;
+                        data.cards[second.index].flipped = false;
+                        data.flippedCards = [];
+                        render();
+                    }, 1000);
+                }
+            }
+        }
+
+        // --- GENERIC SCREENS ---
+        function renderWinScreen() {
+            unlockLevel(currentState.currentMode, currentState.currentLevel + 1);
+            unlockLevel(currentState.currentMode, currentState.currentLevel);
+            
+            // TTS saat menang
+            setTimeout(() => speak("Luar biasa! Kamu berhasil menyelesaikan level ini."), 500);
+
+            return `
+                ${renderHeader()}
+                <div class="text-center animate-pop bg-white p-6 md:p-10 rounded-3xl shadow-2xl max-w-sm w-full mx-auto flex-grow flex flex-col justify-center">
+                    <div class="text-6xl md:text-8xl mb-4 animate-bounce">🏆</div>
+                    <h2 class="text-2xl md:text-4xl font-bold text-green-600 mb-2">Luar Biasa!</h2>
+                    <p class="text-gray-600 text-base md:text-lg mb-8">Kamu berhasil menyelesaikan Level ${currentState.currentLevel} - ${getModeTitle(currentState.currentMode)}.</p>
+                    <button onclick="navigateTo('level_select')" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-full text-lg md:text-xl shadow-lg transition-all btn-press w-full">
+                        Lanjut Level <i class="fas fa-arrow-right ml-2"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function getModeTitle(mode) {
+             if (mode === 'tebak') return 'Tebak Gambar';
+             if (mode === 'acak') return 'Acak Kata';
+             if (mode === 'memori') return 'Kartu Memori';
+             return '';
+        }
+
+        // --- MAIN RENDER LOOP ---
+        function render() {
+            app.innerHTML = '';
+            let content = '';
+
+            switch(currentState.view) {
+                case 'login': content = renderLogin(); break; 
+                case 'home': content = renderHome(); break;
+                case 'material': content = renderMaterial(); break;
+                case 'game_modes': content = renderGameModes(); break;
+                case 'level_select': content = renderLevelSelect(); break;
+                case 'playing': 
+                    if(currentState.currentMode === 'tebak') content = renderGameTebak();
+                    else if(currentState.currentMode === 'acak') content = renderGameAcak();
+                    else if(currentState.currentMode === 'memori') content = renderGameMemori();
+                    break;
+                default: content = renderLogin();
+            }
+
+            app.innerHTML = content;
+        }
+
+        // Init
+        const savedUser = localStorage.getItem('kebersihan_user');
+        if (savedUser) {
+            try {
+                currentState.userData = JSON.parse(savedUser);
+                navigateTo('home');
+            } catch (e) {
+                console.error("Error parsing saved user data", e);
+                navigateTo('login');
+            }
+        } else {
+            navigateTo('login');
+        }
+
+    </script>
+</body>
+</html>
